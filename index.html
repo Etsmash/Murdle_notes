@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Murdle Notes</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --suspect: #2a9d8f;
+  --location: #3d7a4a;
+  --weapon: #c1121f;
+  --bg: #111;
+  --card: #1a1a1a;
+  --border: #2e2e2e;
+  --border2: #444;
+  --text: #e8e8e8;
+  --muted: #666;
+  --cell-size: 42px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: 8px 8px 60px;
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+.header {
+  text-align: center;
+  padding: 10px 0 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border2);
+}
+.header h1 {
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: 5px;
+  color: #fff;
+  text-transform: uppercase;
+}
+.header .subtitle {
+  font-size: 0.65rem;
+  color: var(--muted);
+  font-style: italic;
+  letter-spacing: 2px;
+  margin-top: 1px;
+}
+.puzzle-title-input {
+  margin-top: 8px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+  padding: 4px;
+  outline: none;
+}
+.puzzle-title-input::placeholder { color: #3a3a3a; }
+
+/* ── Section labels ── */
+.section-label {
+  font-size: 0.55rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+  margin: 14px 0 5px;
+}
+
+/* ── Grid containers ── */
+.grid-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+.deduction-table {
+  border-collapse: collapse;
+  margin: 0 auto;
+}
+
+/* Column headers */
+.col-hdr {
+  min-width: var(--cell-size);
+  max-width: 60px;
+  padding: 3px 2px;
+  vertical-align: bottom;
+}
+.col-hdr-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 52px;
+}
+.col-hdr input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-size: 0.55rem;
+  text-align: center;
+  width: 100%;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  height: 52px;
+  padding: 2px 0;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.sus-hdr { background: var(--suspect); border: 1px solid var(--suspect); }
+.loc-hdr { background: var(--location); border: 1px solid var(--location); }
+
+/* Row headers */
+.row-hdr {
+  padding: 2px 6px;
+  min-width: 64px;
+  max-width: 80px;
+  vertical-align: middle;
+}
+.row-hdr input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-size: 0.6rem;
+  width: 100%;
+  font-weight: 600;
+}
+.wpn-hdr { background: var(--weapon); border: 1px solid var(--weapon); }
+.sus-row-hdr { background: var(--suspect); border: 1px solid var(--suspect); }
+.loc-row-hdr { background: var(--location); border: 1px solid var(--location); }
+
+/* Corner */
+.corner { min-width: 64px; background: #1a1a1a; border: 1px solid var(--border); }
+
+/* Grid divider between suspect and location columns */
+.divider-left { border-left: 3px solid var(--border2) !important; }
+
+/* Data cells */
+.cell {
+  width: var(--cell-size);
+  height: var(--cell-size);
+  text-align: center;
+  vertical-align: middle;
+  font-size: 1.1rem;
+  cursor: pointer;
+  background: var(--card);
+  border: 1px solid var(--border);
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.08s;
+  font-weight: 700;
+}
+.cell:active { opacity: 0.6; }
+.cell[data-state="x"] { background: #2d0808; color: #ff5252; }
+.cell[data-state="c"] { background: #082d08; color: #69f069; }
+
+/* ── Accusation boxes ── */
+.accusations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.acc-box {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 8px 8px 8px;
+  position: relative;
+}
+
+.acc-num {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1;
+}
+
+.acc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.verdict-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.vbtn {
+  font-size: 0.5rem;
+  letter-spacing: 0.5px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border2);
+  background: #222;
+  color: var(--muted);
+  cursor: pointer;
+  text-transform: uppercase;
+  font-weight: 700;
+  transition: all 0.12s;
+}
+.vbtn.guilty-on { background: #3a0808; color: #ff6666; border-color: #c1121f; }
+.vbtn.innocent-on { background: #083a08; color: #69f069; border-color: #3d7a4a; }
+
+.acc-field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.fl {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+}
+.fl.s { background: var(--suspect); }
+.fl.w { background: var(--weapon); }
+.fl.l { background: var(--location); }
+
+.acc-field input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border2);
+  color: var(--text);
+  font-size: 0.72rem;
+  padding: 2px 0;
+  outline: none;
+  min-width: 0;
+}
+.acc-field input::placeholder { color: #3a3a3a; }
+
+/* ── Notes ── */
+.notes-box {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 4px;
+}
+.notes-box textarea {
+  width: 100%;
+  min-height: 90px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 0.8rem;
+  resize: vertical;
+  outline: none;
+  font-family: inherit;
+  line-height: 1.6;
+}
+.notes-box textarea::placeholder { color: #3a3a3a; }
+
+/* ── Buttons row ── */
+.btn-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 8px 18px;
+  font-size: 0.65rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  font-family: inherit;
+}
+.action-btn:active { background: #2a2a2a; }
+.action-btn.danger { border-color: #5a1a1a; color: #884444; }
+.action-btn.danger:active { background: #2a0808; }
+
+/* ── Tip ── */
+.tip {
+  text-align: center;
+  font-size: 0.55rem;
+  color: #3a3a3a;
+  margin-top: 4px;
+  letter-spacing: 0.5px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Murdle</h1>
+  <div class="subtitle">— A Board Game —</div>
+  <input class="puzzle-title-input" id="puzzle-title" placeholder="Puzzle name / notes..." maxlength="80">
+</div>
+
+<p class="section-label">Weapons vs. Suspects &amp; Locations</p>
+<div class="grid-scroll">
+  <table class="deduction-table" id="grid1"></table>
+</div>
+<p class="tip">Tap a cell once to eliminate ✗, tap again to confirm ✓, tap again to clear</p>
+
+<p class="section-label">Suspects vs. Locations</p>
+<div class="grid-scroll">
+  <table class="deduction-table" id="grid2"></table>
+</div>
+
+<p class="section-label">Accusations</p>
+<div class="accusations" id="accusations"></div>
+
+<p class="section-label">Notes</p>
+<div class="notes-box">
+  <textarea id="notes" placeholder="Clues, deductions, observations..."></textarea>
+</div>
+
+<div class="btn-row">
+  <button class="action-btn" onclick="clearGrid()">Clear Marks</button>
+  <button class="action-btn danger" onclick="newGame()">New Game</button>
+</div>
+
+<script>
+const SAVE_KEY = 'murdle_v2';
+
+const DEFAULT_STATE = {
+  puzzleTitle: '',
+  suspects:  ['', '', '', '', ''],
+  weapons:   ['', '', '', ''],
+  locations: ['', '', '', '', ''],
+  grid1: {},
+  grid2: {},
+  accusations: Array.from({length:4}, () => ({verdict:'', suspect:'', weapon:'', location:''})),
+  notes: ''
+};
+
+let S = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        ...DEFAULT_STATE,
+        ...p,
+        grid1: p.grid1 || {},
+        grid2: p.grid2 || {},
+        accusations: p.accusations || DEFAULT_STATE.accusations.map(() => ({verdict:'',suspect:'',weapon:'',location:''}))
+      };
+    }
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+
+function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+
+// ── Cell cycling ──
+function cycleCell(td, gridKey, key) {
+  const cur = S[gridKey][key] || '';
+  const next = cur === '' ? 'x' : cur === 'x' ? 'c' : '';
+  if (next === '') {
+    delete S[gridKey][key];
+  } else {
+    S[gridKey][key] = next;
+  }
+  td.setAttribute('data-state', next);
+  td.textContent = next === 'x' ? '✗' : next === 'c' ? '✓' : '';
+  save();
+}
+
+function makeCell(gridKey, key) {
+  const td = document.createElement('td');
+  td.className = 'cell';
+  const st = S[gridKey][key] || '';
+  td.setAttribute('data-state', st);
+  td.textContent = st === 'x' ? '✗' : st === 'c' ? '✓' : '';
+  td.addEventListener('click', () => cycleCell(td, gridKey, key));
+  return td;
+}
+
+// ── Label inputs ──
+// We keep a registry so both grids can sync shared labels
+const labelListeners = { suspects: [], locations: [] };
+
+function makeLabelInput(type, idx, extraClass) {
+  const inp = document.createElement('input');
+  inp.value = S[type][idx] || '';
+  inp.placeholder = type === 'suspects' ? `Suspect ${idx+1}` :
+                    type === 'locations' ? `Location ${idx+1}` :
+                    `Weapon ${idx+1}`;
+  inp.addEventListener('focus', e => e.target.select());
+  inp.addEventListener('input', e => {
+    S[type][idx] = e.target.value;
+    save();
+    // Sync other instances of same label
+    if (labelListeners[type]) {
+      labelListeners[type].filter(o => o.idx === idx && o.inp !== inp)
+        .forEach(o => o.inp.value = e.target.value);
+    }
+  });
+  if (labelListeners[type]) {
+    labelListeners[type].push({idx, inp});
+  }
+  return inp;
+}
+
+// ── Build Grid 1: Weapons (rows) × [Suspects | Locations] (cols) ──
+function buildGrid1() {
+  labelListeners.suspects = [];
+  labelListeners.locations = [];
+
+  const tbl = document.getElementById('grid1');
+  tbl.innerHTML = '';
+  const nS = S.suspects.length;
+  const nL = S.locations.length;
+
+  // Header row
+  const thead = tbl.createTHead();
+  const hr = thead.insertRow();
+
+  // corner
+  const corner = document.createElement('th');
+  corner.className = 'corner';
+  hr.appendChild(corner);
+
+  // Suspect columns
+  S.suspects.forEach((_, si) => {
+    const th = document.createElement('th');
+    th.className = 'col-hdr sus-hdr';
+    const inner = document.createElement('div');
+    inner.className = 'col-hdr-inner';
+    inner.appendChild(makeLabelInput('suspects', si));
+    th.appendChild(inner);
+    hr.appendChild(th);
+  });
+
+  // Location columns (with divider on first)
+  S.locations.forEach((_, li) => {
+    const th = document.createElement('th');
+    th.className = 'col-hdr loc-hdr' + (li === 0 ? ' divider-left' : '');
+    const inner = document.createElement('div');
+    inner.className = 'col-hdr-inner';
+    inner.appendChild(makeLabelInput('locations', li));
+    th.appendChild(inner);
+    hr.appendChild(th);
+  });
+
+  // Weapon rows
+  const tbody = tbl.createTBody();
+  S.weapons.forEach((_, wi) => {
+    const tr = tbody.insertRow();
+    // row header
+    const th = document.createElement('th');
+    th.className = 'row-hdr wpn-hdr';
+    th.appendChild(makeLabelInput('weapons', wi));
+    tr.appendChild(th);
+    // suspect cells
+    S.suspects.forEach((_, si) => {
+      tr.appendChild(makeCell('grid1', `${wi},s${si}`));
+    });
+    // location cells
+    S.locations.forEach((_, li) => {
+      const td = makeCell('grid1', `${wi},l${li}`);
+      if (li === 0) td.classList.add('divider-left');
+      tr.appendChild(td);
+    });
+  });
+}
+
+// ── Build Grid 2: Locations (rows) × Suspects (cols) ──
+function buildGrid2() {
+  const tbl = document.getElementById('grid2');
+  tbl.innerHTML = '';
+
+  const thead = tbl.createTHead();
+  const hr = thead.insertRow();
+
+  const corner = document.createElement('th');
+  corner.className = 'corner';
+  hr.appendChild(corner);
+
+  S.suspects.forEach((_, si) => {
+    const th = document.createElement('th');
+    th.className = 'col-hdr sus-hdr';
+    const inner = document.createElement('div');
+    inner.className = 'col-hdr-inner';
+    inner.appendChild(makeLabelInput('suspects', si));
+    th.appendChild(inner);
+    hr.appendChild(th);
+  });
+
+  const tbody = tbl.createTBody();
+  S.locations.forEach((_, li) => {
+    const tr = tbody.insertRow();
+    const th = document.createElement('th');
+    th.className = 'row-hdr loc-row-hdr';
+    th.appendChild(makeLabelInput('locations', li));
+    tr.appendChild(th);
+    S.suspects.forEach((_, si) => {
+      tr.appendChild(makeCell('grid2', `${li},${si}`));
+    });
+  });
+}
+
+// ── Accusation boxes ──
+function buildAccusations() {
+  const container = document.getElementById('accusations');
+  container.innerHTML = '';
+
+  S.accusations.forEach((acc, i) => {
+    const box = document.createElement('div');
+    box.className = 'acc-box';
+
+    // top row: number + verdict buttons
+    const top = document.createElement('div');
+    top.className = 'acc-top';
+
+    const num = document.createElement('span');
+    num.className = 'acc-num';
+    num.textContent = i + 1;
+    top.appendChild(num);
+
+    const vbtns = document.createElement('div');
+    vbtns.className = 'verdict-btns';
+
+    ['guilty','innocent'].forEach(v => {
+      const btn = document.createElement('button');
+      btn.className = 'vbtn' + (acc.verdict === v ? ` ${v}-on` : '');
+      btn.textContent = v;
+      btn.addEventListener('click', () => {
+        S.accusations[i].verdict = S.accusations[i].verdict === v ? '' : v;
+        save();
+        buildAccusations();
+      });
+      vbtns.appendChild(btn);
+    });
+    top.appendChild(vbtns);
+    box.appendChild(top);
+
+    // S / W / L fields
+    [['s','suspect','Suspect...'], ['w','weapon','Weapon...'], ['l','location','Location...']].forEach(([cls, field, ph]) => {
+      const row = document.createElement('div');
+      row.className = 'acc-field';
+      const lbl = document.createElement('span');
+      lbl.className = `fl ${cls}`;
+      lbl.textContent = cls.toUpperCase();
+      row.appendChild(lbl);
+      const inp = document.createElement('input');
+      inp.placeholder = ph;
+      inp.value = acc[field] || '';
+      inp.addEventListener('input', e => {
+        S.accusations[i][field] = e.target.value;
+        save();
+      });
+      row.appendChild(inp);
+      box.appendChild(row);
+    });
+
+    container.appendChild(box);
+  });
+}
+
+// ── Notes & puzzle title ──
+function initExtras() {
+  const pt = document.getElementById('puzzle-title');
+  pt.value = S.puzzleTitle || '';
+  pt.addEventListener('input', e => { S.puzzleTitle = e.target.value; save(); });
+
+  const notes = document.getElementById('notes');
+  notes.value = S.notes || '';
+  notes.addEventListener('input', e => { S.notes = e.target.value; save(); });
+}
+
+// ── Actions ──
+function clearGrid() {
+  if (confirm('Clear all grid marks? (Names and accusations stay)')) {
+    S.grid1 = {};
+    S.grid2 = {};
+    save();
+    buildGrid1();
+    buildGrid2();
+  }
+}
+
+function newGame() {
+  if (confirm('Start a new game? This will clear everything.')) {
+    S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    save();
+    init();
+  }
+}
+
+function init() {
+  buildGrid1();
+  buildGrid2();
+  buildAccusations();
+  initExtras();
+}
+
+init();
+</script>
+</body>
+</html>
